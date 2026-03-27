@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Money Manager</title>
+
+<style>  
+body {
+    font-family: Arial;
+    padding: 20px;
+    background-color: #f2f2f2;
+}
+
+h1 {
+    text-align: center;
+}
+
+.summary {
+    display: flex;
+    justify-content: space-around;
+    margin: 20px;
+}
+
+.box {
+    background: white;
+    padding: 15px;
+    border-radius: 8px;
+}
+
+button {
+    padding: 8px;
+    margin: 5px;
+    cursor: pointer;
+}
+
+#formBox {
+    display: none;
+    background: white;
+    padding: 15px;
+    position: fixed;
+    top: 25%;
+    left: 35%;
+    width: 300px;
+    border-radius: 10px;
+}
+
+input, select {
+    width: 100%;
+    margin: 5px 0;
+    padding: 6px;
+}
+
+table {
+    width: 100%;
+    background: white;
+    margin-top: 20px;
+    border-collapse: collapse;
+}
+
+td, th {
+    border: 1px solid #ccc;
+    padding: 8px;
+    text-align: center;
+}
+</style>
+
+</head>
+<body>
+
+<h1>Money Manager App</h1>
+
+<div class="summary">
+    <div class="box">Income: ₹<span id="inc">0</span></div>
+    <div class="box">Expense: ₹<span id="exp">0</span></div>
+    <div class="box">Balance: ₹<span id="bal">0</span></div>
+</div>
+
+<button onclick="showForm()">Add Transaction</button>
+
+<!-- form -->
+<div id="formBox">
+    <h3>Add Details</h3>
+
+    <input type="number" id="amt" placeholder="Enter amount">
+    <input type="date" id="dt">
+
+    <label><input type="radio" name="type" value="income"> Income</label>
+    <label><input type="radio" name="type" value="expense"> Expense</label>
+
+    <select id="sub">
+        <option value="">Select</option>
+        <option>Salary</option>
+        <option>Food</option>
+        <option>Rent</option>
+        <option>Shopping</option>
+    </select>
+
+    <input type="text" id="note" placeholder="Description">
+
+    <button onclick="saveData()">Save</button>
+    <button onclick="hideForm()">Close</button>
+</div>
+
+<table>
+<tr>
+    <th>Date</th>
+    <th>Type</th>
+    <th>Sub</th>
+    <th>Desc</th>
+    <th>Amount</th>
+    <th>Action</th>
+</tr>
+<tbody id="dataList"></tbody>
+</table>
+
+<script>
+
+// simple class (OOP concept)
+class Data {
+    constructor(id, amt, dt, type, sub, note) {
+        this.id = id;
+        this.amt = amt;
+        this.dt = dt;
+        this.type = type;
+        this.sub = sub;
+        this.note = note;
+    }
+}
+
+// getting old data from localStorage
+let arr = JSON.parse(localStorage.getItem("money")) || [];
+let editId = null;
+
+// show form
+function showForm() {
+    document.getElementById("formBox").style.display = "block";
+
+    // auto date set
+    document.getElementById("dt").value = new Date().toISOString().split("T")[0];
+}
+
+// hide form
+function hideForm() {
+    document.getElementById("formBox").style.display = "none";
+}
+
+// save data
+function saveData() {
+    try {
+        let amt = document.getElementById("amt").value;
+        let dt = document.getElementById("dt").value;
+        let type = document.querySelector('input[name="type"]:checked')?.value;
+        let sub = document.getElementById("sub").value;
+        let note = document.getElementById("note").value;
+
+        // basic validation
+        if (amt == "" || amt <= 0) {
+            alert("Enter valid amount");
+            return;
+        }
+
+        if (!type) {
+            alert("Select income or expense");
+            return;
+        }
+
+        if (sub == "") {
+            alert("Select category");
+            return;
+        }
+
+        if (editId != null) {
+            // update
+            arr = arr.map(x => {
+                if (x.id == editId) {
+                    return new Data(editId, amt, dt, type, sub, note);
+                } else {
+                    return x;
+                }
+            });
+            editId = null;
+        } else {
+            // new entry
+            let obj = new Data(Date.now(), amt, dt, type, sub, note);
+            arr.push(obj);
+        }
+
+        localStorage.setItem("money", JSON.stringify(arr));
+
+        displayData();
+        hideForm();
+
+    } catch (e) {
+        alert("Error occurred");
+    }
+}
+
+// display data
+function displayData() {
+    let list = document.getElementById("dataList");
+    list.innerHTML = "";
+
+    let inc = 0;
+    let exp = 0;
+
+    arr.forEach(x => {
+
+        if (x.type == "income") inc += Number(x.amt);
+        else exp += Number(x.amt);
+
+        let row = `
+        <tr>
+            <td>${x.dt}</td>
+            <td>${x.type}</td>
+            <td>${x.sub}</td>
+            <td>${x.note}</td>
+            <td>${x.amt}</td>
+            <td>
+                <button onclick="editData(${x.id})">Edit</button>
+                <button onclick="delData(${x.id})">Delete</button>
+            </td>
+        </tr>
+        `;
+
+        list.innerHTML += row;
+    });
+
+    document.getElementById("inc").innerText = inc;
+    document.getElementById("exp").innerText = exp;
+    document.getElementById("bal").innerText = inc - exp;
+}
+
+// delete
+function delData(id) {
+    let confirmDelete = confirm("Delete this?");
+    if (confirmDelete) {
+        arr = arr.filter(x => x.id != id);
+        localStorage.setItem("money", JSON.stringify(arr));
+        displayData();
+    }
+}
+
+// edit
+function editData(id) {
+    let obj = arr.find(x => x.id == id);
+
+    document.getElementById("amt").value = obj.amt;
+    document.getElementById("dt").value = obj.dt;
+    document.querySelector(`input[value="${obj.type}"]`).checked = true;
+    document.getElementById("sub").value = obj.sub;
+    document.getElementById("note").value = obj.note;
+
+    editId = id;
+    showForm();
+}
+
+// first load
+displayData();
+
+</script>
+
+</body>
+</html>
